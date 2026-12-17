@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>사전협의 대상 판정</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>사전협의 대상 판정</h1>
+      <button id="reset" type="button">새 판정 시작</button>
+    </header>
+    <p class="warn" role="note">⚠ 개인정보·비공개 자료는 입력하지 마세요</p>
+    <div id="chat" aria-live="polite"></div>
+    <form id="form">
+      <label for="input" class="sr-only">사업 내용</label>
+      <textarea id="input" rows="4" maxlength="2000" placeholder="사업 내용을 입력하세요… (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
+      <button type="submit">보내기</button>
+    </form>
+  </main>
+  <script>
+    // 파일을 직접 열면 브라우저가 모듈 로드를 막는다
+    if (location.protocol === "file:") document.getElementById("chat").textContent =
+      "이 파일을 직접 열면 동작하지 않습니다. 터미널에서 npm start 를 실행한 뒤 http://localhost:8000 으로 접속해 주세요.";
+  </script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

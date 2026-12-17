@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>문화체육관광부 사전협의 지원</title>
+<style>
+  html, body { height: 100%; }
+  body { font-family: "Malgun Gothic", system-ui, sans-serif; margin: 0; background: #f5f6f8; color: #1c1e21; display: flex; flex-direction: column; }
+  .top { background: #14273f; color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 10px 24px; }
+  .top a { color: #fff; text-decoration: none; }
+  .brand { font-size: 18px; font-weight: bold; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; }
+  nav a { padding: 7px 14px; border-radius: 4px; font-size: 15px; }
+  nav a:hover, nav a:focus-visible { background: #2c4a73; }
+  nav a[aria-current="page"] { background: #fff; color: #14273f; font-weight: bold; }
+  #btnSettings { margin-left: auto; font: inherit; font-size: 15px; padding: 7px 14px; border: 1px solid #6f86a6; border-radius: 4px; background: transparent; color: #fff; cursor: pointer; }
+  #btnSettings:hover, #btnSettings:focus-visible { background: #2c4a73; }
+  dialog { border: 1px solid #9aa5b1; border-radius: 6px; padding: 20px; width: min(480px, 92vw); max-height: 90vh; overflow: auto; }
+  dialog h3 { margin: 18px 0 4px; font-size: 15px; color: #14273f; border-bottom: 1px solid #d9dce1; padding-bottom: 4px; }
+  dialog label { display: block; margin: 10px 0 4px; font-size: 13px; font-weight: bold; }
+  dialog label.check { font-weight: normal; margin-top: 14px; }
+  dialog input:not([type=checkbox]), dialog select { width: 100%; box-sizing: border-box; padding: 6px; font: inherit; }
+  dialog button { font: inherit; padding: 6px 14px; border: 1px solid #1f3a5f; border-radius: 4px; background: #fff; color: #1f3a5f; cursor: pointer; }
+  dialog button.primary { background: #1f3a5f; color: #fff; }
+  .hint { font-size: 12px; color: #666; }
+  .error { color: #b00020; font-size: 13px; }
+  #warn { background: #ffd1d1; color: #7a0014; padding: 8px 24px; font-size: 14px; }
+  #frame { flex: 1; width: 100%; border: 0; background: #f5f6f8; }
+  #home { max-width: 1100px; margin: 0 auto; padding: 8px 24px 40px; line-height: 1.65; }
+  h1 { font-size: 24px; margin: 24px 0 8px; }
+  h2 { font-size: 19px; margin: 32px 0 10px; color: #14273f; }
+  h3 { font-size: 16px; margin: 0 0 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .card { background: #fff; border: 1px solid #d9dce1; border-radius: 6px; padding: 16px; }
+  .card ul, .card ol { margin: 6px 0 0; padding-left: 20px; font-size: 14px; }
+  .card p { margin: 6px 0; font-size: 14px; }
+  .go { display: inline-block; margin-top: 10px; padding: 6px 14px; border-radius: 4px; background: #1f3a5f; color: #fff; text-decoration: none; font-size: 14px; }
+  .note { font-size: 14px; color: #444; }
+  ul.steps { padding-left: 22px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#">문화체육관광부 사전협의 지원</a>
+  <nav aria-label="주 메뉴">
+    <a href="#target">1. 사전협의 대상 확인</a>
+    <a href="#law">2. 제안요청서 법령 점검</a>
+  </nav>
+  <button id="btnSettings" type="button">⚙ Settings</button>
+</header>
+<div id="warn" role="alert" hidden>API 키가 없습니다. 오른쪽 위 Settings에서 Anthropic API 키를 저장해 주세요. 키가 없으면 AI 검토 기능이 동작하지 않습니다.</div>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form method="dialog">
+    <strong id="dlgTitle" style="font-size:17px">Settings</strong>
+    <h3>공통</h3>
+    <label for="apiType">API 유형</label>
+    <select id="apiType">
+      <option value="anthropic">Anthropic</option>
+      <option value="gemini">Google Gemini</option>
+    </select>
+    <label for="apiKey">API 키</label>
+    <input id="apiKey" type="password" autocomplete="off">
+    <div class="hint" id="keyHint"></div>
+
+    <h3>제안요청서 법령 점검</h3>
+    <label for="model">모델</label>
+    <select id="model">
+      <option value="claude-opus-5-5">Claude Opus 5.5 (기본)</option>
+      <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (저렴·빠름)</option>
+      <option value="claude-haiku-5-5">Claude Haiku 5.5 (가장 저렴)</option>
+      <option value="claude-fable-5-2">Claude Fable 5.2 (최고 성능)</option>
+    </select>
+    <label for="conc">동시에 실행할 에이전트 수</label>
+    <input id="conc" type="number" min="1" max="12">
+    <label for="batch">에이전트 1개당 인용 건수</label>
+    <input id="batch" type="number" min="1" max="20">
+    <label class="check"><input id="articles" type="checkbox"> 검토 범위: 조항까지</label>
+    <div class="hint">체크하면 각 법령·지침의 조·항·호를 법제처에서 조회해 실제 조문과 맞는지 검토합니다. 끄면 명칭, 소관부처, 공포·발령번호, 시행일의 일치 여부까지만 봅니다.</div>
+    <label class="check"><input id="training" type="checkbox"> 훈련용 (사람 검토 결과와 비교해 채점·개선)</label>
+    <div class="hint">사람이 작성한 지적 목록(…Review_Rules.md)을 함께 선택하면 그것과 비교해 점수를 매기고, 80점 미만이면 방법을 바꿔 다시 검토합니다(최대 3차).</div>
+
+    <div id="dlgErr" class="error" role="alert" style="margin-top:10px"></div>
+    <div style="margin-top:16px; text-align:right"><button type="button" id="btnCancel">취소</button> <button type="button" class="primary" id="btnSave">저장</button></div>
+  </form>
+</dialog>
+
+<main id="home">
+  <h1>사전협의 지원</h1>
+  <p>정보화사업을 기획·추진할 때 <strong>사전협의 대상인지 가리고</strong>, <strong>제안요청서의 법령·지침이 최신인지 점검</strong>하도록 돕는 도구입니다. 위 메뉴에서 할 일을 고르세요.</p>
+
+  <h2>사전협의란</h2>
+  <p>정보화사업을 발주하기 전에 사업 내용의 중복 여부, 다른 시스템과의 연계 가능성, 관련 법령·지침 준수 여부 등을 미리 검토받는 절차입니다. 사업은 아래와 같이 구분됩니다. 전자정부 사전협의 대상이면 문화정보화 사전협의 대상에도 해당합니다.</p>
+  <div class="grid">
+    <section class="card">
+      <h3>전자정부 사전협의 대상</h3>
+      <ul>
+        <li>사업비 10억원 이상</li>
+        <li>10억원 미만이지만 다음 중 하나
+          <ul>
+            <li>BPR/ISP, ISP, ISMP 사업</li>
+            <li>ISP 등의 결과에 따른 구축 사업</li>
+            <li>신규 홈페이지·신규 모바일 앱 구축 포함</li>
+            <li>SW개발비 2억원 이상</li>
+            <li>클라우드 전환 사업</li>
+          </ul>
+        </li>
+      </ul>
+    </section>
+    <section class="card">
+      <h3>문화정보화 사전협의 대상</h3>
+      <ul>
+        <li><strong>전자정부 사전협의 대상인 사업 전부</strong> (두 사전협의를 모두 받습니다)</li>
+        <li>SW개발비 2억원 미만 개발이 포함된 사업</li>
+        <li>콘텐츠 제작 사업 (사업비 규모 무관)</li>
+        <li>DB 구축 사업 (사업비 규모 무관)</li>
+        <li>자체예산 또는 자체인력으로 추진하는 사업</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h3>사전협의 비대상</h3>
+      <ul>
+        <li>유지관리·운영 (기능변경 등 SW개발 2억원 미만)</li>
+        <li>노후장비 교체</li>
+        <li>HW·상용SW 도입·구축 (SW개발을 통한 기능 추가 없음)</li>
+        <li>PMO 등 사업관리·품질검증</li>
+        <li>개인정보보호·정보보안</li>
+        <li>정보격차 해소, 민간지원, 국제협력</li>
+        <li>웹 호환성·접근성 등 웹사이트 품질수준 제고</li>
+        <li>표준행정정보시스템 구매·설치</li>
+        <li>국가안전보장 관련 사업</li>
+      </ul>
+    </section>
+  </div>
+  <p class="note">위 내용은 기준을 줄여 적은 것입니다. 여러 과업이 섞인 사업은 조건이 겹치므로 <a href="#target">1. 사전협의 대상 확인</a>에서 판정받으세요.</p>
+
+  <h2>메뉴별로 할 수 있는 일</h2>
+  <div class="grid">
+    <section class="card">
+      <h3>1. 사전협의 대상 확인</h3>
+      <p>사업 내용을 글로 설명하면 몇 가지를 되물은 뒤 전자정부 사전협의와 문화정보화 사전협의를 모두 받아야 하는지, 문화정보화 사전협의만 받으면 되는지, 비대상인지 알려 줍니다.</p>
+      <ul>
+        <li><strong>준비물</strong>: 사업 내용(과업 종류, 사업비, SW개발비 정도)</li>
+        <li><strong>방법</strong>: 입력창에 사업을 설명하고, 질문에 답합니다. 번호로 답해도 됩니다.</li>
+        <li><strong>결과</strong>: 판정과 그 근거</li>
+      </ul>
+      <a class="go" href="#target">대상 확인하기</a>
+    </section>
+    <section class="card">
+      <h3>2. 제안요청서 법령 점검</h3>
+      <p>제안요청서에 인용된 법령·고시·지침의 명칭, 번호, 시행일, 조항이 현행과 맞는지 법제처 정보로 확인합니다. 사전협의 대상 여부와 관계없이 어떤 사업의 제안요청서든 점검할 수 있습니다.</p>
+      <ul>
+        <li><strong>준비물</strong>: 제안요청서 파일(.hwpx 또는 .pdf)</li>
+        <li><strong>방법</strong>: 파일을 올리고 "검토 시작" → 표에서 보고서에 넣을 항목을 체크 → "결과 보고서 생성"</li>
+        <li><strong>결과</strong>: 쪽별 수정 필요 사항 표, 법령 현행화 검토 결과 보고서(.hwpx). "결과 보고서 생성"을 누르면 저장할 위치를 고르는 창이 뜹니다.</li>
+      </ul>
+      <a class="go" href="#law">법령 점검하기</a>
+    </section>
+  </div>
+
+  <h2>사용 방법</h2>
+  <p>두 메뉴는 서로 독립된 기능입니다. 순서 없이 필요한 메뉴만 쓰면 됩니다.</p>
+  <ul class="steps">
+    <li><strong>사전협의 대상인지 알고 싶을 때</strong> — 메뉴 1. 대상 판정만 합니다.</li>
+    <li><strong>제안요청서의 법령·지침이 최신인지 확인할 때</strong> — 메뉴 2. 사전협의 대상이 아닌 사업도 쓸 수 있습니다.</li>
+  </ul>
+  <p class="note">메뉴 2는 화면에 나온 지적 사항을 읽고 보고서에 넣을 항목을 체크한 뒤 한글(.hwpx) 보고서를 만듭니다.</p>
+
+  <h2>처음 사용할 때</h2>
+  <p>오른쪽 위 <strong>⚙ Settings</strong>에서 Anthropic API 키를 저장하세요. 한 번 저장하면 다음 실행부터 그대로 씁니다. 같은 화면에서 법령 점검 옵션(모델, 동시 실행 수, 조항 검토 여부)도 바꿀 수 있습니다.</p>
+
+  <h2>주의</h2>
+  <ul class="note">
+    <li>개인정보나 비공개 자료는 입력하지 마세요. 입력한 내용과 제안요청서는 AI 검토를 위해 외부(Anthropic) 서버로 전송됩니다.</li>
+    <li>AI가 낸 판정과 지적 사항은 초안입니다. 보고서를 제출하기 전에 담당자가 직접 확인해야 합니다.</li>
+    <li>.hwpx 파일에서 읽은 법령 점검 쪽번호는 추정값이라 실제와 몇 쪽 다를 수 있습니다.</li>
+    <li>검토하는 동안 start.bat으로 열린 검은 창을 닫지 마세요.</li>
+  </ul>
+</main>
+<iframe id="frame" hidden></iframe>
+
+<script>
+  const PAGES = { '#target': ['/talk/', '사전협의 대상 확인'], '#law': ['/law/', '제안요청서 법령 점검'] };
+  const frame = document.getElementById('frame'), home = document.getElementById('home');
+  function route() {
+    const page = PAGES[location.hash];
+    home.hidden = !!page; frame.hidden = !page;
+    if (page) { frame.title = page[1]; frame.src = page[0]; } else frame.removeAttribute('src');
+    for (const a of document.querySelectorAll('nav a')) a.getAttribute('href') === location.hash ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+    document.title = (page ? page[1] + ' - ' : '') + '문화체육관광부 사전협의 지원';
+  }
+  addEventListener('hashchange', route); route();
+  // ---------- Settings: API 키는 서버(.env)에, 법령 점검 옵션은 이 브라우저(localStorage 'rfpcheck')에 저장한다 ----------
+  const $ = id => document.getElementById(id);
+  const LAW_DEFAULTS = { model: 'claude-opus-5-5', conc: 5, batch: 8, articles: true, training: false };
+  const lawCfg = () => { const c = Object.assign({}, LAW_DEFAULTS, JSON.parse(localStorage.getItem('rfpcheck') || '{}')); delete c.apiKey; return c; };
+  let server = { hasKey: false };
+  const showKeyState = () => { $('warn').hidden = server.hasKey; };
+  fetch('/api/settings').then(r => r.json()).then(s => { server = s; showKeyState(); }).catch(() => {});
+
+  $('btnSettings').onclick = () => {
+    const c = lawCfg();
+    for (const k in LAW_DEFAULTS) $(k)[$(k).type === 'checkbox' ? 'checked' : 'value'] = c[k];
+    $('apiKey').value = '';
+    $('apiType').value = 'anthropic';
+    showKeyHint();
+    $('dlgErr').textContent = '';
+    $('dlg').showModal();
+  };
+  // 고른 API 유형의 저장 상태를 보여 준다
+  function showKeyHint() {
+    const gemini = $('apiType').value === 'gemini', saved = (server.keys || {})[$('apiType').value];
+    $('apiKey').placeholder = gemini ? 'AIza...' : 'sk-ant-...';
+    $('keyHint').textContent = (saved ? `저장된 키가 있습니다 (${saved}). 바꿀 때만 새 키를 입력하세요. 키는 이 PC의 프로그램 폴더(.env 파일)에 저장되며 화면에 다시 표시되지 않습니다.`
+      : '저장된 키가 없습니다. 발급받은 키를 붙여 넣으세요. 키는 이 PC의 프로그램 폴더(.env 파일)에 저장됩니다.')
+      + (gemini ? ' Gemini 키는 저장만 됩니다. 지금 AI 검토 기능은 Anthropic 키로만 동작합니다.' : '');
+  }
+  $('apiType').onchange = showKeyHint;
+  $('btnCancel').onclick = () => $('dlg').close(); // 입력한 값은 버리고 닫는다
+  $('btnSave').onclick = async () => {
+    $('btnSave').disabled = true;
+    try {
+      const res = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiType: $('apiType').value, apiKey: $('apiKey').value.trim() }) });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.error || '설정을 저장하지 못했습니다.');
+      const hadKey = server.hasKey; server = out; showKeyState();
+      localStorage.setItem('rfpcheck', JSON.stringify({ model: $('model').value, conc: Math.max(1, +$('conc').value || 5), batch: Math.max(1, +$('batch').value || 8),
+        articles: $('articles').checked, training: $('training').checked })); // 열려 있는 법령 점검 화면은 storage 이벤트로 바로 반영한다
+      if (!hadKey && server.hasKey && PAGES[location.hash]) frame.src = PAGES[location.hash][0]; // 키가 없어 잠겨 있던 화면을 다시 연다
+      $('dlg').close();
+    } catch (e) { $('dlgErr').textContent = e.message === 'Failed to fetch' ? '서버에 연결하지 못했습니다. start.bat 창이 열려 있는지 확인해 주세요.' : e.message; }
+    finally { $('btnSave').disabled = false; }
+  };
+</script>
+</body>
+</html>

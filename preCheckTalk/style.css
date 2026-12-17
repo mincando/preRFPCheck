@@ -1,0 +1,20 @@
+* { box-sizing: border-box; }
+body { margin: 0; display: flex; height: 100vh; font-family: system-ui, "Malgun Gothic", sans-serif; color: #222; }
+main { flex: 1; display: flex; flex-direction: column; padding: 16px 24px; min-width: 0; max-width: 960px; margin: 0 auto; }
+header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+h1 { font-size: 20px; margin: 0; }
+.warn { background: #fff4d6; border: 1px solid #f0c040; padding: 8px 12px; border-radius: 6px; margin: 0 0 12px; }
+#chat { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
+.msg { max-width: 80%; padding: 10px 14px; border-radius: 10px; white-space: pre-wrap; line-height: 1.5; }
+.user { align-self: flex-end; background: #dcebff; }
+.bot { align-self: flex-start; background: #f0f0f0; }
+.error { align-self: flex-start; background: #fde2e2; }
+.card { align-self: flex-start; max-width: 80%; border: 2px solid #2b6cb0; border-radius: 10px; padding: 12px 16px; }
+.card h3 { margin: 0 0 6px; font-size: 17px; }
+.card p { margin: 4px 0; }
+.card .note { color: #a05a00; }
+form { display: flex; gap: 8px; align-items: stretch; }
+textarea { flex: 1; font: inherit; font-size: 16px; padding: 10px 12px; min-height: 96px; resize: vertical; border: 1px solid #bbb; border-radius: 8px; }
+button { font: inherit; padding: 8px 14px; cursor: pointer; }
+button:disabled { cursor: wait; opacity: .6; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

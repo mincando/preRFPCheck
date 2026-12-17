@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>제안요청서 법령·규정 현행화 점검</title>
+<style>
+  body { font-family: "Malgun Gothic", system-ui, sans-serif; margin: 0; background: #f5f6f8; color: #1c1e21; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; background: #1f3a5f; color: #fff; }
+  header h1 { font-size: 18px; margin: 0; }
+  main { max-width: 1200px; margin: 20px auto; padding: 0 24px; }
+  button { font: inherit; padding: 6px 14px; border: 1px solid #1f3a5f; border-radius: 4px; background: #fff; color: #1f3a5f; cursor: pointer; }
+  button.primary { background: #1f3a5f; color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .card { background: #fff; border: 1px solid #d9dce1; border-radius: 6px; padding: 16px; margin-bottom: 16px; }
+  #drop { border: 2px dashed #9aa5b1; border-radius: 6px; padding: 22px; text-align: center; }
+  #drop.over { background: #e8f0fb; }
+  #agents { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { font-size: 12px; padding: 3px 8px; border-radius: 10px; background: #e4e7eb; }
+  .chip.run { background: #fff3c4; } .chip.done { background: #c6f0d0; } .chip.err { background: #ffd1d1; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { border: 1px solid #d9dce1; padding: 8px; vertical-align: top; text-align: left; }
+  th { background: #eef1f5; white-space: nowrap; }
+  td.page { white-space: nowrap; }
+  .v { font-size: 12px; font-weight: bold; padding: 2px 6px; border-radius: 3px; white-space: nowrap; }
+  .v4 { background: #d9d2f5; } .v1 { background: #ffd1d1; } .v2 { background: #ffe9b8; } .v3 { background: #e4e7eb; }
+  .basis { font-size: 12px; color: #555; margin-top: 4px; }
+  dialog { border: 1px solid #9aa5b1; border-radius: 6px; padding: 20px; width: 420px; }
+  dialog label { display: block; margin: 10px 0 4px; font-size: 13px; font-weight: bold; }
+  dialog input, dialog select { width: 100%; box-sizing: border-box; padding: 6px; font: inherit; }
+  .hint { font-size: 12px; color: #666; }
+  #status { margin-top: 10px; font-size: 14px; }
+  .error { color: #b00020; }
+</style>
+</head>
+<body>
+<header>
+  <h1>제안요청서 법령·규정 현행화 점검</h1>
+  <div>
+    <a href="All_Rules.md" id="lnkRules" style="color:#fff;margin-right:16px">All_Rules.md 보기</a>
+  </div>
+</header>
+
+<dialog id="dlgRules" style="width:min(1000px,92vw);height:80vh">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <strong id="rulesTitle">All_Rules.md</strong>
+    <button onclick="document.getElementById('dlgRules').close()">닫기</button>
+  </div>
+  <pre id="rulesText" style="white-space:pre-wrap;word-break:break-all;font-size:12px;height:calc(100% - 40px);overflow:auto;margin:8px 0 0"></pre>
+</dialog>
+
+<dialog id="dlgAdd" style="width:520px">
+  <h3 style="margin-top:0">기준 추가하기</h3>
+  <div class="hint" id="addSrc" style="margin-bottom:8px"></div>
+  <div id="addActions"></div>
+  <div id="addFields"></div>
+  <div id="addErr" class="error" style="margin-top:8px"></div>
+  <div style="margin-top:14px;text-align:right"><button id="addCancel">취소</button> <button class="primary" id="addOk">All_Rules.md에 추가</button></div>
+</dialog>
+
+<main>
+  <div class="card">
+    <div id="drop">
+      <label for="file" id="fileLabel" hidden>제안요청서(.hwpx/.pdf): </label><input id="file" type="file" accept=".hwpx,.pdf">
+      <div id="goldRow" hidden style="margin-top:8px"><label for="goldFile">사람 검토 결과(.md): </label><input id="goldFile" type="file" accept=".md"></div>
+      <div class="hint" id="dropHint"></div>
+    </div>
+    <div style="margin-top:12px"><button class="primary" id="btnRun" disabled>검토 시작</button>
+      <button id="btnRetry" hidden>실패 항목 재점검</button>
+      <span id="rounds" style="margin-left:8px"></span></div>
+    <details id="misses" hidden style="margin-top:8px;font-size:13px"><summary></summary><ul id="missList" style="margin:6px 0"></ul></details>
+    <div id="status" aria-live="polite"></div>
+    <div id="agents"></div>
+  </div>
+
+  <div class="card" id="resultCard" hidden>
+    <div style="margin-bottom:10px"><button class="primary" id="btnReport" disabled>결과 보고서 생성</button>
+      <span class="hint" id="reportHint" style="margin-left:8px">표에서 보고서에 넣을 항목을 체크해 주세요.</span></div>
+    <label><input type="checkbox" id="showUnknown"> "확인 불가" 항목도 표시</label>
+    <span id="summary" class="hint" style="margin-left:12px"></span>
+    <table style="margin-top:10px">
+      <thead><tr><th><input type="checkbox" id="selAll" aria-label="전체 선택"></th><th>페이지</th><th>원래 내용</th><th>수정이 필요한 사항</th><th>판정</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</main>
+
+<!-- 브라우저가 예전 core.js를 기억해 두고 쓰는 일이 없도록 매번 새로 받는다 -->
+<script>document.write('<script src="core.js?t=' + Date.now() + '"><\/script>');</script>
+<script type="module">
+const $ = id => document.getElementById(id);
+const LAW_MCP = 'https://www.law.go.kr/lawmcp';
+const cfg = Object.assign({ model: 'claude-opus-5-5', conc: 5, batch: 8, articles: true, training: false }, JSON.parse(localStorage.getItem('rfpcheck') || '{}'));
+delete cfg.apiKey; // 예전 버전이 저장해 둔 키. 이제 키는 서버(.env)에만 있다
+let file = null, results = new Map(), pageNote = '';
+let goldText = null, goldName = ''; // 훈련용: 사람 검토 목록(…Review_Rules.md) 내용
+
+// ---------- Settings: 통합 사이트 상단의 Settings 가 localStorage('rfpcheck') 에 저장하면 여기서 바로 반영한다 ----------
+addEventListener('storage', e => { if (e.key === 'rfpcheck' && e.newValue) { Object.assign(cfg, JSON.parse(e.newValue)); applyMode(); } });
+// 훈련용이면 제안요청서와 사람 검토 결과(.md) 두 파일을 고른다
+function applyMode() {
+  $('goldRow').hidden = $('fileLabel').hidden = !cfg.training;
+  $('dropHint').textContent = cfg.training
+    ? '훈련용: 제안요청서와 사람이 검토한 결과(…Review_Rules.md) 두 파일을 선택하거나 함께 끌어다 놓으세요.'
+    : '제안요청서 파일(.hwpx 또는 .pdf)을 선택하거나 여기에 끌어다 놓으세요.';
+}
+
+// ---------- All_Rules.md 보기 (다운로드되지 않고 화면에 바로 표시) ----------
+$('lnkRules').onclick = async e => {
+  e.preventDefault();
+  try { $('rulesText').textContent = await loadRules(); } catch (err) { $('rulesText').textContent = err.message; }
+  $('dlgRules').showModal();
+};
+
+// ---------- 파일 선택 ----------
+const showPicked = () => status([file && `제안요청서: ${file.name}`, cfg.training && goldName && `사람 검토 결과: ${goldName}`].filter(Boolean).join(' · '));
+const setFile = f => { file = f; $('btnRun').disabled = !f; showPicked(); };
+const setGold = async f => { goldText = f ? await f.text() : null; goldName = f?.name || ''; showPicked(); };
+$('goldFile').onchange = e => setGold(e.target.files[0]);
+applyMode();
+$('file').onchange = e => setFile(e.target.files[0]);
+const drop = $('drop');
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => {
+  e.preventDefault(); drop.classList.remove('over');
+  for (const f of e.dataTransfer.files) /\.md$/i.test(f.name) ? (cfg.training && setGold(f)) : setFile(f);
+};
+function status(msg, isErr) { $('status').textContent = msg; $('status').className = isErr ? 'error' : ''; }
+
+// ---------- Stage 1: 문서 → [{page, text}] ----------
+async function readDocument(f) {
+  const buf = await f.arrayBuffer(), head = new Uint8Array(buf.slice(0, 4));
+  const magic = String.fromCharCode(...head);
+  if (magic.startsWith('PK')) return readHwpx(buf);
+  if (magic === '%PDF') return readPdf(buf);
+  if (head[0] === 0xD0 && head[1] === 0xCF) throw new Error('구형 .hwp 파일입니다. 한글에서 .hwpx로 저장한 뒤 다시 넣어 주세요.');
+  throw new Error('HWPX 또는 PDF 파일이 아닙니다 (암호화·DRM 문서일 수 있습니다).');
+}
+async function readHwpx(buf) {
+  const { default: JSZip } = await import('https://esm.sh/jszip@3.10.1');
+  const zip = await JSZip.loadAsync(buf);
+  const names = Object.keys(zip.files).filter(n => /^Contents\/section\d+\.xml$/.test(n))
+    .sort((a, b) => a.match(/\d+/)[0] - b.match(/\d+/)[0]);
+  if (!names.length) throw new Error('HWPX 본문을 찾지 못했습니다 (암호화 문서일 수 있습니다).');
+  const state = { page: 1, prevV: null }, blocks = [];
+  for (const n of names) {
+    if (blocks.length) { state.page++; state.prevV = null; } // 구역은 새 쪽에서 시작
+    blocks.push(...Core.parseHwpxSection(await zip.file(n).async('string'), state));
+  }
+  pageNote = 'HWPX는 쪽 번호가 추정값입니다(약 ±몇 쪽). 정확한 쪽이 필요하면 PDF로 넣어 주세요.';
+  return blocks;
+}
+async function readPdf(buf) {
+  const pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+  let pdf;
+  try { pdf = await pdfjs.getDocument({ data: buf }).promise; }
+  catch (e) { throw new Error(e.name === 'PasswordException' ? '암호가 걸린 PDF입니다.' : 'PDF를 열 수 없습니다: ' + e.message); }
+  const pages = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const items = (await (await pdf.getPage(p)).getTextContent()).items.filter(i => i.str);
+    // 같은 높이(y)의 조각을 한 줄로 묶고 위에서 아래로 정렬
+    const lines = new Map();
+    for (const i of items) { const y = Math.round(i.transform[5] / 3); (lines.get(y) || lines.set(y, []).get(y)).push(i); }
+    pages.push([...lines.entries()].sort((a, b) => b[0] - a[0])
+      .map(([, its]) => its.sort((a, b) => a.transform[4] - b.transform[4]).map(i => i.str).join('').normalize('NFC')));
+  }
+  const blocks = Core.stripRunningLines(pages).map((ls, i) => ({ page: i + 1, text: ls.join('\n') }));
+  // shortcut: 스캔(이미지) PDF는 OCR 없이 안내만 한다. 스캔본이 자주 들어오면 OCR/비전 모델 폴백 추가.
+  if (blocks.reduce((n, b) => n + b.text.length, 0) < pdf.numPages * 50)
+    throw new Error('글자를 거의 추출하지 못했습니다. 스캔(이미지) PDF로 보이며 OCR은 지원하지 않습니다.');
+  pageNote = '';
+  return blocks;
+}
+
+// ---------- Stage 3: 배치별 검증 에이전트 (Claude + 법제처 MCP) ----------
+const systemPrompt = (rules, method) => `당신은 공공기관 제안요청서(RFP)에 인용된 법령·행정규칙·지침·가이드라인·URL이 현행 기준과 맞는지 점검하는 검토관입니다.
+사용자가 RFP에서 뽑은 인용 목록(id, text, context)을 주면 각 인용을 아래 절차로 검증합니다.
+
+## 근거 자료
+1. 아래 <all_rules>는 사람이 검토한 마스터 기준표입니다.
+   - "2. 법령·행정규칙 외 준수 대상"과 "4. 폐기된 법령 및 지침"은 항상 그대로 적용합니다. 이 항목들은 법제처에 없으므로 조회하지 않습니다.
+   - "1. 현행"과 "3. 과거 표기 → 현행 기준"은 첫 줄 Updated 날짜가 사용자가 알려 준 오늘 날짜와 같으면 그대로 신뢰합니다. 날짜가 다르면 law_mcp 도구로 현행 여부를 다시 확인합니다.
+2. law_mcp 도구(법제처 국가법령정보)는 다음 경우에 사용합니다.
+   - 기준표에 없는 법률·시행령·시행규칙·행정규칙: 현행 명칭, 폐지·개명 여부 확인
+   - 고시·예규·훈령: 기준표에 번호가 없으면 근거 법률의 체계도 등으로 현행 명칭·시행일 확인
+${cfg.articles
+  ? '   - 조·항·호(제N조, 제N항, 제N호), 별표, 서식이 함께 인용된 경우: 그 조문이 실제로 있고 context의 문맥과 내용이 맞는지 확인. 본법에 없으면 시행령·시행규칙의 같은 번호 조문도 확인(법↔시행령 혼동)'
+  : '   - 조·항·호(제N조, 제N항, 제N호)에 대해서는 law_mcp를 호출하지 않습니다. 조문이 있는지, 내용이 무엇인지 확인하려는 조회(조문 원문 조회, 인용 검증 등)는 하지 않고, 법령·규정 자체의 명칭·번호·시행일 확인에만 씁니다.'}
+
+## 판정
+- "수정 필요": 명칭·소관부처·발령번호·시행일·조문·버전·URL이 현행과 다르거나 폐지된 것이 근거로 확인됨. fix에 현행 값을 정확히 씁니다.
+- "개정 확인 필요": 개정된 사실은 확인되나 현행 번호 등 정확한 값을 확정하지 못함.
+- "현행": 문제없음. 인용이 아닌 문구(사업명, 서식 제목, 기관 홈페이지 주소 등)도 "현행"으로 둡니다.
+- "확인 불가": 기준표에도 법제처에도 근거가 없음.
+
+## 지적하지 않는 것
+- 띄어쓰기, 낫표(「」), 가운뎃점, 문장부호 차이뿐인 경우
+- 기준표에 등록된 약칭을 쓴 경우
+- "당시", "최초 제정", "기 구축"처럼 과거 시점을 서술하는 문맥의 구 법령
+- 확인하지 못한 번호·조문을 추측해서 쓰지 않습니다. 기준표나 도구 응답에 실제로 나온 값만 씁니다.
+
+## 출력
+도구 사용을 마친 뒤 마지막에 아래 JSON 하나만 출력합니다. 모든 id에 대해 한 건씩 넣습니다.
+fix와 basis는 반드시 한국어 문장으로 씁니다. 영어 문장이나 영어 단어를 섞지 않습니다(법령·표준의 고유 명칭, URL, KWCAG 같은 약어만 원문 그대로 둡니다).
+{"results":[{"id":1,"verdict":"수정 필요|개정 확인 필요|현행|확인 불가","quoted":"context 안의 해당 인용 원문 그대로","fix":"기존 표기 → 현행 표기 (현행이면 빈 문자열)","basis":"근거 한두 문장","source":"ALL_RULES|LAW_MCP|BOTH|NONE"}]}
+
+## 검토 범위 (이 절이 위 내용과 다르면 이 절을 따릅니다)
+${cfg.articles
+  ? '조·항·호까지 검토합니다. 인용에 조문(제N조, 항, 호)이 있으면 law_mcp로 그 조문이 실제로 있는지, 내용이 context의 문맥과 맞는지 확인하고, 다르면 현행 조·항·호를 fix에 넣습니다. 기준표의 "주요 조문"·"조문변경" 항목도 함께 적용합니다.'
+  : '조·항·호는 검토하지 않습니다. 명칭, 소관부처, 공포·발령번호, 시행일, 버전, 폐지·개명 여부만 판단합니다. 조문 번호나 조문 내용이 틀려 보여도 지적하지 않고, 조·항·호에 대한 law_mcp 호출도 하지 않습니다. 기준표의 "조문변경" 항목도 적용하지 않으며, fix와 basis에 조·항·호에 관한 의견을 넣지 않습니다.'}
+
+${method?.trim() ? `## 추가 검토 지침 (과거 사람 검토 결과와 비교해 쌓은 것. 위 규칙과 함께 적용)
+<review_method>
+${method.trim()}
+</review_method>
+
+` : ''}<all_rules>
+${rules}
+</all_rules>`;
+
+// Claude 한 번 호출 → 마지막 답변 글. (MCP 유무와 관계없이 공통)
+async function callClaude(client, extra) {
+  const params = { model: cfg.model, max_tokens: 16000, output_config: { effort: 'medium' }, ...extra, betas: [...(extra.betas || [])] };
+  if (!cfg.model.includes('haiku')) { // 모델이 안전 분류로 거절하면 서버가 대체 모델로 다시 실행
+    params.betas.push('server-side-fallback-2026-07-01'); params.fallbacks = 'default';
+  }
+  if (!params.betas.length) delete params.betas;
+  let msg;
+  for (let i = 0; i < 6; i++) { // 서버 도구 실행이 길어지면 pause_turn 으로 끊겨 오므로 이어서 요청
+    // 법제처 MCP 연결이 순간적으로 끊기면 400으로 오고 SDK는 이를 재시도하지 않으므로 여기서 직접 재시도
+    for (let t = 1; ; t++) {
+      try { msg = await client.beta.messages.stream(params).finalMessage(); break; }
+      catch (e) {
+        if (t >= 4 || !/MCP server|mcp_servers/i.test(e.message)) throw e;
+        await new Promise(r => setTimeout(r, 2000 * t + Math.random() * 1000));
+      }
+    }
+    if (msg.stop_reason !== 'pause_turn') break;
+    params.messages = [...params.messages, { role: 'assistant', content: msg.content }];
+  }
+  if (msg.stop_reason !== 'end_turn') throw new Error('응답이 완료되지 않음: ' + msg.stop_reason);
+  return msg.content.filter(b => b.type === 'text').map(b => b.text).join('');
+}
+// 답변 끝의 {"key": ...} JSON 에서 key 값을 꺼낸다
+function parseJson(text, key) {
+  const at = text.lastIndexOf(`{"${key}"`);
+  return JSON.parse(text.slice(at < 0 ? text.indexOf('{') : at, text.lastIndexOf('}') + 1))[key];
+}
+
+const MCP = { betas: ['mcp-client-2025-11-20'], mcp_servers: [{ type: 'url', url: LAW_MCP, name: 'law_mcp' }], tools: [{ type: 'mcp_toolset', mcp_server_name: 'law_mcp' }] };
+async function runAgent(client, system, batch, today) {
+  return parseJson(await callClaude(client, {
+    ...MCP,
+    system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+    messages: [{ role: 'user', content: `오늘 날짜: ${today}\n\n인용 목록:\n${JSON.stringify(batch.map(c => ({ id: c.id, text: c.text, context: c.snippets })), null, 1)}` }],
+  }), 'results');
+}
+
+const loadMethod = async () => { const r = await fetch('Review_Method.md', { cache: 'no-store' }).catch(() => null); return r?.ok ? r.text() : ''; };
+async function loadRules() {
+  const res = await fetch('All_Rules.md', { cache: 'no-store' }).catch(() => null);
+  if (!res?.ok) throw new Error('All_Rules.md를 불러오지 못했습니다. index.html과 같은 폴더에 있어야 하며 start.bat으로 실행해 주세요.');
+  return res.text();
+}
+
+// ---------- 검토 시작 전: 기준표 1번(현행 법령·행정규칙)을 법제처에서 다시 확인해 All_Rules.md 에 반영 ----------
+const REFRESH_SYSTEM = `법령·행정규칙 기준표의 행 목록(name, kind, ministry, number, date)을 줍니다. law_mcp 도구(법제처 국가법령정보)로 각 행의 오늘 기준 현행 정보를 확인합니다.
+- 확인할 것: 현행 명칭, 소관부처, 공포·발령번호, 시행일, 폐지 여부. 오늘 시행 중인 현행본을 기준으로 합니다(공포됐지만 아직 시행 전인 개정은 반영하지 않습니다).
+- status: 표의 값이 현행과 같으면 "same", 하나라도 다르거나 빈 칸을 채울 수 있으면 "changed", 폐지됐으면 "abolished", 도구로 확인하지 못했으면 "unknown".
+- "changed"일 때만 바뀐 칸의 현행 값을 newName, ministry, number, date에 넣고, 그대로인 칸은 빈 문자열로 둡니다.
+- "abolished"는 도구 응답에서 폐지 사실이 분명히 확인된 경우에만 씁니다(검색되지 않는다는 이유만으로는 "unknown"). 이를 대체하는 현행 법령·규정이 확인되면 replacement에 그 명칭을 넣고, note에 폐지일 등 근거를 씁니다.
+- 명칭만 바뀌어 계속 시행 중인 것은 폐지가 아니라 "changed"입니다.
+- 표기 형식은 표를 따릅니다. 번호는 "법률 제20897호", "대통령령 제35000호", "개인정보보호위원회고시 제2026-9호", 시행일은 "2025.10.2." 형식입니다.
+- 띄어쓰기·문장부호 차이뿐이면 "same"입니다.
+- 도구 응답에 실제로 나온 값만 씁니다. 추측한 번호나 날짜를 쓰지 않습니다.
+마지막에 JSON 하나만 출력합니다. 모든 행을 한 건씩 넣고, name은 받은 그대로 씁니다.
+{"rows":[{"name":"","status":"same|changed|abolished|unknown","newName":"","ministry":"","number":"","date":"","replacement":"","note":"근거 한 문장(한국어)"}]}`;
+let refreshNote = '';
+// Updated 날짜가 오늘이면 아무것도 하지 않는다. 실패해도 검토는 예전 기준표로 계속한다(이때 Updated 가 그대로라 검증 에이전트가 인용별로 다시 확인).
+async function refreshRules(client, rules, today) {
+  refreshNote = '';
+  if ((rules.match(/^Updated\s+(\S+)/m) || [])[1] === today) return rules;
+  try {
+    const sec = rules.split(/^## /m).find(s => s.startsWith('1.')) || '';
+    const rows = sec.split(/\r?\n/).filter(l => l.startsWith('|') && !/^\|\s*-/.test(l)).slice(1).map(l => l.split('|').slice(1, -1).map(c => c.trim()))
+      .filter(c => c.length === 8).map(c => ({ name: c[1], kind: c[0], ministry: c[2], number: c[3], date: c[4] }));
+    const batches = []; for (let i = 0; i < rows.length; i += 10) batches.push(rows.slice(i, i + 10));
+    const out = []; let done = 0, fail = 0;
+    const say = () => status(`기준표(All_Rules.md) 현행화 중… 현행 법령·행정규칙 ${rows.length}건을 법제처에서 확인 (${done}/${batches.length})`);
+    say();
+    await pool(batches, async b => {
+      try { out.push(...parseJson(await callClaude(client, { ...MCP, system: REFRESH_SYSTEM, messages: [{ role: 'user', content: `오늘 날짜: ${today}\n\n${JSON.stringify(b, null, 1)}` }] }), 'rows')); }
+      catch (e) { fail++; console.warn('기준표 현행화 일부 실패', e); }
+      done++; say();
+    });
+    const res = await fetch('/api/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows: out, complete: !fail }) });
+    if (!res.ok) throw new Error('All_Rules.md에 기록하지 못했습니다 (start.bat으로 실행했는지 확인해 주세요).');
+    const r = await res.json();
+    console.table(out);
+    refreshNote = `기준표 현행화: ${r.confirmed}건 확인, ${r.changed}건 수정` + (fail ? ' (일부 확인 실패로 갱신일은 그대로 둠)' : '') + (r.moved.length ? ` · 폐지 목록(4번 표)으로 옮김: ${r.moved.join(', ')}` : '');
+    return await loadRules();
+  } catch (e) { console.warn(e); refreshNote = `기준표 현행화 실패: ${e.message}`; return rules; }
+}
+
+// ---------- 실행 ----------
+let ctx = null; // 직전 실행의 인용 목록·클라이언트 (실패 항목 재점검에 재사용)
+
+// 인용 목록을 배치로 나눠 에이전트 여러 개로 동시에 검증하고, 결과를 results(id → 결과)에 넣는다. 실패 건수를 돌려준다.
+async function runBatches(cs) {
+  const batches = [];
+  for (let i = 0; i < cs.length; i += cfg.batch) batches.push(cs.slice(i, i + cfg.batch));
+  const chips = batches.map((b, i) => {
+    const el = document.createElement('span'); el.className = 'chip'; el.textContent = `에이전트 ${i + 1} · ${b.length}건`;
+    $('agents').append(el); return el;
+  });
+  let next = 0, done = 0, failed = 0;
+  const progress = () => status(`인용 ${cs.length}건을 에이전트 ${batches.length}개로 검증 중… (${done}/${batches.length} 완료${failed ? `, ${failed}개 실패` : ''})`);
+  const one = async i => {
+    chips[i].className = 'chip run';
+    try {
+      const out = await runAgent(ctx.client, ctx.system, batches[i], ctx.today);
+      for (const c of batches[i]) {
+        const r = out.find(o => o.id === c.id) || { verdict: '확인 불가', fix: '', basis: '에이전트가 결과를 돌려주지 않음' };
+        const inCtx = r.quoted && c.snippets.some(s => Core.collapse(s).includes(Core.collapse(r.quoted)));
+        results.set(c.id, { ...Core.postFilter(r), id: c.id, pages: c.pages, quoted: inCtx ? r.quoted : c.text });
+      }
+      chips[i].className = 'chip done';
+    } catch (e) { // 한 에이전트가 실패해도 나머지는 계속 진행. 실패 항목은 "점검 실패"로 남겨 재점검 대상이 된다.
+      failed++; chips[i].className = 'chip err'; chips[i].title = e.message;
+      for (const c of batches[i]) results.set(c.id, { verdict: '점검 실패', failed: true, fix: '', basis: e.message, pages: c.pages, quoted: c.text });
+    }
+    done++; progress(); render();
+  };
+  const worker = async () => { while (next < batches.length) await one(next++); };
+  progress();
+  // 첫 에이전트가 기준표를 프롬프트 캐시에 올린 뒤 나머지를 동시에 실행 (비용 절감)
+  await one(next++);
+  await Promise.all(Array.from({ length: cfg.conc }, worker));
+  return failed;
+}
+
+function finish(failed) {
+  const rs = [...results.values()], nFail = rs.filter(r => r.failed).length;
+  status(`검토 완료: 고유 인용 ${ctx.cites.length}건 중 ${rs.filter(r => r.verdict === '수정 필요' || r.verdict === '개정 확인 필요').length}건 지적` + (refreshNote && ` · ${refreshNote}`) +
+    (nFail ? ` — ${nFail}건은 점검에 실패했습니다. "실패 항목 재점검"을 눌러 주세요.` : ''), nFail > 0);
+  $('btnRetry').hidden = !nFail; $('btnRetry').textContent = `실패 항목 재점검 (${nFail}건)`;
+}
+
+const guard = async fn => {
+  $('btnRun').disabled = $('btnRetry').disabled = true;
+  try { await fn(); }
+  catch (e) { status(`오류: ${e.message}` + (e.message === 'Failed to fetch' ? ' — 인터넷 연결 또는 보안 프로그램의 차단 여부를 확인해 주세요.' : ''), true); console.error(e); }
+  finally { $('btnRun').disabled = !file; $('btnRetry').disabled = false; }
+};
+
+$('btnRun').onclick = () => guard(async () => {
+  const training = cfg.training;
+  if (training && !goldText) return status('훈련용에서는 사람이 검토한 결과(.md) 파일도 선택해 주세요.', true);
+  $('agents').replaceChildren(); $('rounds').replaceChildren(); $('misses').hidden = true;
+  $('resultCard').hidden = true; $('btnRetry').hidden = true; results = new Map(); ctx = null;
+  status('기준표(All_Rules.md)와 문서를 읽는 중…');
+  const { default: Anthropic } = await import('https://esm.sh/@anthropic-ai/sdk');
+  // 키는 서버가 붙인다(/anthropic 중계). 여기 apiKey 는 SDK 가 요구하는 자리 채움일 뿐이다
+  const client = new Anthropic({ apiKey: 'server', baseURL: location.origin + '/anthropic', dangerouslyAllowBrowser: true, maxRetries: 4 });
+  const d = new Date(), today = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+  const rules = await refreshRules(client, await loadRules(), today);
+  const blocks = await readDocument(file);
+  const cites = Core.extractCitations(blocks, Core.parseRuleNames(rules), cfg.articles).map((c, i) => ({ ...c, id: i + 1 }));
+  if (!cites.length) return status('문서에서 법령·규정 인용을 찾지 못했습니다.');
+  const method = await loadMethod();
+  ctx = {
+    cites, blocks, rules, method, system: systemPrompt(rules, method), client, today,
+  };
+  if (!training) return finish(await runBatches(cites));
+
+  // 훈련용: 검토 → 사람 목록과 비교해 채점 → 80점 미만이면 방법을 바꿔 다시 (최대 MAX_ROUNDS차)
+  const gold = Core.parseGold(goldText);
+  let sc;
+  for (let round = 1; ; round++) {
+    const badge = document.createElement('span'); badge.className = 'chip run'; badge.style.marginRight = '6px';
+    badge.textContent = `${round}차 검토: 검토중`; $('rounds').append(badge);
+    let todo = cites;
+    if (round > 1) {
+      todo = await improve(sc.misses, round);
+      $('agents').replaceChildren();
+      if (!todo.length) { badge.className = 'chip'; badge.textContent = `${round}차 검토: 더 바꿀 방법 없음`; break; }
+    }
+    await runBatches(todo);
+    sc = Core.scoreGold(gold, ctx.cites, id => results.get(id));
+    badge.className = 'chip ' + (sc.score >= PASS ? 'done' : 'err'); badge.textContent = `${round}차 검토: ${sc.score}점`;
+    showMisses(sc, gold.length);
+    if (sc.score >= PASS || round >= MAX_ROUNDS) break;
+  }
+  finish();
+  status(`${$('status').textContent} · 사람 검토 ${gold.length}건 대비 ${sc.score}점` + (sc.score < PASS ? ` (${PASS}점 미달 — 누락 항목은 아래 목록 참고)` : ''), sc.score < PASS);
+});
+
+// ---------- 훈련용: 채점 결과로 방법을 바꿔 다시 검토할 대상을 만든다 ----------
+const PASS = 80, MAX_ROUNDS = 3;
+
+function showMisses(sc, total) {
+  $('misses').hidden = !sc.misses.length;
+  $('misses').querySelector('summary').textContent = `사람 검토 ${total}건 중 누락 ${sc.misses.length}건`;
+  $('missList').replaceChildren(...sc.misses.map(m => {
+    const li = document.createElement('li');
+    li.textContent = `${m.gold.line} — ${m.cites.length ? `추출은 됐으나 판정이 "${[...new Set(m.cites.map(c => results.get(c.id)?.verdict || '없음'))].join(', ')}"` : '문서에서 인용을 추출하지 못함'}`;
+    return li;
+  }));
+}
+
+// n개씩 동시에 실행
+async function pool(items, fn) {
+  let next = 0;
+  await Promise.all(Array.from({ length: cfg.conc }, async () => { while (next < items.length) await fn(items[next++]); }));
+}
+
+// 방법 변경 ①: 정규식·기준표로 못 찾은 인용을, 본문 전체를 AI가 읽어 다시 찾는다 (사람 목록은 보여 주지 않는다)
+const EXTRACT_SYSTEM = `공공기관 제안요청서(RFP) 본문 일부를 줍니다. 각 줄은 "[p.쪽] 내용" 형식입니다.
+본문에 인용·언급된 법률, 시행령, 시행규칙, 고시, 예규, 훈령, 지침, 규정, 기준, 가이드라인, 안내서, 매뉴얼, 표준, 계약조건, 별지 서식 이름을 빠짐없이 찾으세요.
+- 낫표나 번호 없이 이름만 쓴 것, 약칭, 부처명·고시번호·시행일·조문이 붙은 것 모두 포함합니다.
+- text에는 본문에 적힌 글자 그대로(붙어 있는 부처명·번호·날짜·조문 포함) 한 줄 안에서 잘라 넣습니다. 고치거나 요약하지 않습니다.
+- 사업명, 기관명, 시스템명, 일반 명사는 넣지 않습니다.
+마지막에 JSON 하나만 출력합니다: {"citations":[{"page":12,"text":"..."}]}`;
+async function aiExtract() {
+  const chunks = []; let cur = '';
+  for (const b of ctx.blocks) {
+    const line = `[p.${b.page}] ${Core.collapse(b.text)}\n`;
+    if (cur && cur.length + line.length > 12000) { chunks.push(cur); cur = ''; }
+    cur += line;
+  }
+  if (cur) chunks.push(cur);
+  const found = [];
+  await pool(chunks, async ch => {
+    try { found.push(...parseJson(await callClaude(ctx.client, { system: EXTRACT_SYSTEM, messages: [{ role: 'user', content: ch }] }), 'citations')); }
+    catch (e) { console.warn('AI 추출 일부 실패', e); }
+  });
+  const flat = ctx.blocks.map(b => ({ page: b.page, text: Core.collapse(b.text) })), keys = ctx.cites.map(c => c.key), fresh = [];
+  for (const f of found) {
+    const t = Core.collapse(String(f.text || '')), key = Core.norm(t);
+    if (key.length < 4 || keys.some(k => k.includes(key))) continue; // 이미 있는 인용(또는 그 일부)
+    const hits = flat.filter(b => b.text.includes(t));
+    if (!hits.length) continue; // 본문에 없는 표기는 AI가 지어낸 것이므로 버린다
+    keys.push(key);
+    fresh.push({ key, text: t, id: ctx.cites.length + fresh.length + 1, pages: [...new Set(hits.map(b => b.page))],
+      snippets: hits.slice(0, 2).map(b => { const i = b.text.indexOf(t); return b.text.slice(Math.max(0, i - 80), i + t.length + 80); }) });
+  }
+  return fresh;
+}
+
+// 방법 변경 ②: 추출은 됐는데 지적하지 않은 항목의 원인을 분석해 검토 지침을 보완하고 Review_Method.md 에 쌓는다
+const LESSON_SYSTEM = `당신은 RFP 법령 현행화 점검 프로그램의 검토 방법을 개선하는 분석가입니다.
+사람 검토관은 지적했지만 프로그램의 검증 에이전트가 지적하지 않은 항목들을 줍니다. 각 항목에는 사람의 지적 문장(human), 프로그램이 본 인용과 문맥(citation, context), 에이전트의 판정과 근거(verdict, basis)가 있습니다.
+왜 놓쳤는지 원인을 따져 보고, 다음부터 같은 유형을 놓치지 않도록 검증 에이전트에게 줄 지침을 씁니다.
+- 여러 문서에 통하는 판단 규칙을 우선 씁니다(예: 어떤 경우에 번호·부처·명칭 차이를 지적해야 하는지).
+- 특정 법령·고시의 "구 표기 → 현행 표기" 사실은 사람 지적 문장에 나온 그대로만 한 줄로 씁니다. 추측한 번호를 만들지 않습니다.
+- 지침은 한국어로, 한 문장씩, 최대 8개. <existing>에 이미 있는 내용은 다시 쓰지 않습니다.
+마지막에 JSON 하나만 출력합니다: {"lessons":["..."]}`;
+async function learnLessons(misses) {
+  const items = misses.flatMap(m => m.cites.map(c => ({ human: m.gold.line, citation: c.text, context: c.snippets[0], verdict: results.get(c.id)?.verdict, basis: results.get(c.id)?.basis })));
+  const lessons = parseJson(await callClaude(ctx.client, { system: LESSON_SYSTEM,
+    messages: [{ role: 'user', content: `<existing>\n${ctx.method}\n</existing>\n\n놓친 항목:\n${JSON.stringify(items, null, 1)}` }] }), 'lessons');
+  if (!lessons?.length) return 0;
+  const res = await fetch('/api/method', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lessons, source: file?.name }) });
+  if (!res.ok) throw new Error('검토 지침을 저장하지 못했습니다 (start.bat으로 실행했는지 확인해 주세요).');
+  ctx.method = await loadMethod(); ctx.system = systemPrompt(ctx.rules, ctx.method);
+  return lessons.length;
+}
+
+async function improve(misses, round) {
+  const todo = new Map();
+  if (misses.some(m => !m.cites.length) && !ctx.aiExtracted) {
+    status(`${round}차 검토 준비: 놓친 인용이 있어 본문 전체를 AI로 다시 읽어 인용을 찾는 중…`);
+    ctx.aiExtracted = true;
+    for (const c of await aiExtract()) { ctx.cites.push(c); todo.set(c.id, c); }
+  }
+  const judged = misses.filter(m => m.cites.length);
+  if (judged.length) {
+    status(`${round}차 검토 준비: 지적하지 않은 원인을 분석해 검토 지침을 보완하는 중…`);
+    if (await learnLessons(judged)) for (const m of judged) for (const c of m.cites) todo.set(c.id, c);
+  }
+  return [...todo.values()];
+}
+
+$('btnRetry').onclick = () => guard(async () => {
+  const todo = ctx.cites.filter(c => results.get(c.id)?.failed);
+  $('agents').replaceChildren();
+  finish(await runBatches(todo));
+});
+
+// ---------- 기준 추가하기 (확인 불가 항목 → All_Rules.md) ----------
+const ADD = {
+  addLaw: ['1. 법령 또는 행정규칙 추가', [['kind', '구분 (법률·대통령령·부령·고시·예규·훈령·지침 …)'], ['name', '현행 명칭 *'], ['ministry', '소관부처'], ['number', '현행번호 (예: 법률 제20476호)'], ['date', '시행일'], ['alias', '별칭·약칭'], ['note', '주요 조문·서식 / 비고']]],
+  addArticle: ['2. 현행 법령 및 행정규칙에 조문 추가', [['name', '조문을 추가할 현행 법령·행정규칙 명칭 * (1번 표에 있어야 함)'], ['article', '추가할 조문 * (예: 제58조(실적관리))']]],
+  addAbolished: ['3. 폐지 법령 또는 행정규칙에 추가', [['name', '폐지된 명칭 *'], ['status', '상태 (폐지·통합·삭제 …)'], ['replacement', '대체 현행 규정'], ['note', '비고']]],
+  addNonStatute: ['4. 법령 및 행정규칙 외 준수 사항', [['kind', '유형 (가이드라인·표준·조달청지침·별지서식·URL …)'], ['name', '대상명 *'], ['org', '주관기관'], ['current', '현행 기준 / 버전'], ['old', '구 기준 / 오기 표기'], ['note', '비고']]],
+};
+let addTarget = null, addAction = 'addLaw';
+const strip = t => t.replace(/^[「『\s]+|[」』\s]+$/g, '');
+function drawAddFields() {
+  const prefill = { addLaw: { name: strip(addTarget.quoted) }, addArticle: {}, addAbolished: { name: strip(addTarget.quoted) }, addNonStatute: { name: strip(addTarget.quoted), old: strip(addTarget.quoted) } }[addAction];
+  $('addFields').replaceChildren(...ADD[addAction][1].map(([k, label]) => {
+    const l = document.createElement('label'); l.textContent = label;
+    const i = document.createElement('input'); i.dataset.k = k; i.value = prefill[k] || '';
+    l.append(i); return l;
+  }));
+  $('addErr').textContent = '';
+}
+function openAdd(r) {
+  addTarget = r; addAction = 'addLaw';
+  $('addSrc').textContent = `원문: ${r.quoted}`;
+  $('addActions').replaceChildren(...Object.entries(ADD).map(([k, [label]]) => {
+    const l = document.createElement('label'); l.style.cssText = 'display:block;margin:4px 0;font-weight:normal';
+    const i = Object.assign(document.createElement('input'), { type: 'radio', name: 'addAct', value: k, checked: k === addAction });
+    i.style.cssText = 'width:auto;margin-right:6px'; i.onchange = () => { addAction = k; drawAddFields(); };
+    l.append(i, label); return l;
+  }));
+  drawAddFields(); $('dlgAdd').showModal();
+}
+$('addCancel').onclick = () => $('dlgAdd').close();
+$('addOk').onclick = async () => {
+  const fields = Object.fromEntries([...$('addFields').querySelectorAll('input')].map(i => [i.dataset.k, i.value]));
+  $('addOk').disabled = true;
+  try {
+    const res = await fetch('/api/rules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: addAction, fields, source: file?.name }) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || '추가하지 못했습니다 (start.bat으로 실행했는지 확인해 주세요).');
+    addTarget.added = `${ADD[addAction][0]} (섹션 ${out.section})`;
+    if (ctx) { ctx.rules = await loadRules(); ctx.system = systemPrompt(ctx.rules, ctx.method); } // 이후 재점검부터 새 기준 반영
+    $('dlgAdd').close(); render();
+  } catch (e) { $('addErr').textContent = e.message === 'Failed to fetch' ? '서버에 연결하지 못했습니다. start.bat으로 실행했는지 확인해 주세요.' : e.message; }
+  finally { $('addOk').disabled = false; }
+};
+
+// ---------- 결과 보고서 생성 ((양식)Review_Result.hwpx → 사용자가 고른 위치의 (결과)Review_Rule_Result_<제안요청서>.hwpx) ----------
+let lastShow = [];
+const selected = () => lastShow.filter(r => r.sel);
+function updateReportBtn() {
+  const n = selected().length;
+  $('btnReport').disabled = !n; $('btnReport').textContent = n ? `결과 보고서 생성 (${n}건)` : '결과 보고서 생성';
+  $('selAll').checked = !!lastShow.length && n === lastShow.length;
+}
+$('selAll').onchange = () => { const v = $('selAll').checked; lastShow.forEach(r => r.sel = v); render(); };
+
+// 저장할 위치와 파일 이름을 고르는 창을 띄운다. 고른 파일 핸들을 돌려주고, 취소하면 null.
+// 창은 버튼을 누른 직후에만 띄울 수 있어서 보고서를 만들기 전에 먼저 묻는다.
+const defaultName = () => `(결과)Review_Rule_Result_${file.name.replace(/\.[^.]+$/, '')}.hwpx`;
+async function pickSaveFile() {
+  if (!window.showSaveFilePicker) return undefined; // 이 창이 없는 브라우저(Firefox 등)는 다운로드로 저장한다
+  try {
+    return await showSaveFilePicker({ id: 'rfp-report', suggestedName: defaultName(), types: [{ description: '한글 문서 (.hwpx)', accept: { 'application/hwp+zip': ['.hwpx'] } }] });
+  } catch (e) { if (e.name === 'AbortError') return null; throw e; }
+}
+async function saveResult(blob, handle) {
+  let name = defaultName();
+  if (handle) {
+    const w = await handle.createWritable();
+    await w.write(blob); await w.close();
+    name = handle.name;
+  } else {
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+    a.click(); URL.revokeObjectURL(a.href);
+  }
+  status(`보고서를 저장했습니다: ${name}` + (handle ? '' : ' (브라우저의 다운로드 폴더)'));
+  alert(`"${name}" 파일이 저장되었습니다.` + (handle ? '' : '\n(이 브라우저는 저장 위치를 고를 수 없어 다운로드 폴더에 저장했습니다.)'));
+}
+
+$('btnReport').onclick = async () => {
+  const items = selected().sort((a, b) => a.pages[0] - b.pages[0]);
+  if (!items.length) return;
+  $('btnReport').disabled = true;
+  try {
+    const handle = await pickSaveFile();
+    if (handle === null) return status('저장을 취소했습니다.');
+    const res = await fetch(encodeURI('(양식)Review_Result.hwpx'), { cache: 'no-store' });
+    if (!res.ok) throw new Error('(양식)Review_Result.hwpx 파일을 불러오지 못했습니다. index.html과 같은 폴더에 있어야 하며 start.bat으로 실행해 주세요.');
+    const { default: JSZip } = await import('https://esm.sh/jszip@3.10.1');
+    const zip = await JSZip.loadAsync(await res.arrayBuffer());
+    zip.file('Contents/section0.xml', Core.fillReport(await zip.file('Contents/section0.xml').async('string'), items));
+    zip.file('mimetype', await zip.file('mimetype').async('string'), { compression: 'STORE' }); // HWPX는 mimetype이 무압축이어야 함
+    await saveResult(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/hwp+zip' }), handle);
+  } catch (e) { status('보고서 생성 오류: ' + e.message, true); console.error(e); }
+  finally { updateReportBtn(); }
+};
+
+// ---------- 결과 표 ----------
+$('showUnknown').onchange = render;
+function render() {
+  const cls = { '수정 필요': 'v1', '개정 확인 필요': 'v2', '확인 불가': 'v3', '점검 실패': 'v4' };
+  const show = [...results.values()].filter(r => r.verdict in cls && (r.verdict !== '확인 불가' || $('showUnknown').checked))
+    .sort((a, b) => a.pages[0] - b.pages[0]);
+  const td = (text, c) => { const el = document.createElement('td'); el.textContent = text; if (c) el.className = c; return el; };
+  $('rows').replaceChildren(...show.map(r => {
+    const tr = document.createElement('tr');
+    const fix = td(r.fix || '-');
+    if (r.basis) { const b = document.createElement('div'); b.className = 'basis'; b.textContent = '근거: ' + r.basis; fix.append(b); }
+    const v = td(''); const s = document.createElement('span'); s.className = 'v ' + cls[r.verdict]; s.textContent = r.verdict; v.append(s);
+    if (r.verdict === '확인 불가') {
+      const d = document.createElement('div'); d.style.marginTop = '6px';
+      if (r.added) { d.className = 'basis'; d.textContent = '✓ 기준 추가됨: ' + r.added; }
+      else { const b = document.createElement('button'); b.textContent = '기준 추가하기'; b.onclick = () => openAdd(r); d.append(b); }
+      v.append(d);
+    }
+    const ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = !!r.sel; ck.setAttribute('aria-label', '보고서에 포함');
+    ck.onchange = () => { r.sel = ck.checked; updateReportBtn(); };
+    const ckTd = document.createElement('td'); ckTd.append(ck);
+    tr.append(ckTd, td('p.' + r.pages.join(', '), 'page'), td(r.quoted), fix, v);
+    return tr;
+  }));
+  lastShow = show; updateReportBtn();
+  $('summary').textContent = `${show.length}건 표시` + (pageNote ? ' · ' + pageNote : '');
+  $('resultCard').hidden = false;
+}
+</script>
+</body>
+</html>
